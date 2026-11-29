@@ -1,6 +1,6 @@
-// 롤링 타이머 — 꺼진 데서도 열리게 담아 두는 손. 판 3
+// 롤링 타이머 — 꺼진 데서도 열리게 담아 두는 손. 판 4
 // 고쳐 올릴 때마다 아래 판 이름을 바꾼다. 그래야 폰에 담긴 옛 판이 새 판으로 갈린다.
-const V = "rolling-timer-v3";
+const V = "rolling-timer-v4";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.png"];
 
 self.addEventListener("install", e => {
