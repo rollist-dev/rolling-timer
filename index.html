@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="rt-version" content="2">
+<meta name="rt-version" content="3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -34,7 +34,8 @@ body.set #num,body.set #fx{transition:none}
 .mark{color:var(--g1);font-weight:500}
 .keys{display:flex;gap:1.15em;transition:opacity .5s ease}
 body.idle .keys{opacity:0}
-.line{position:absolute;left:0;top:0;line-height:1.3;white-space:nowrap;display:flex;align-items:baseline}
+.line{position:absolute;left:0;top:0;line-height:1.3;white-space:normal;word-break:keep-all;display:flex;align-items:baseline}
+#input-label,#pause-line,#rest-line{white-space:nowrap;flex:none}
 .bl{display:block;width:0;height:0}
 .g{color:var(--g2);font-weight:400}
 input{font:inherit;color:inherit;background:transparent;border:0;border-bottom:.06em solid currentColor;border-radius:0;outline:none;
@@ -65,26 +66,41 @@ body.data-error{cursor:default;justify-content:center;align-items:center;display
 .data-error .err-tag{letter-spacing:.04em;opacity:.5;margin-bottom:18px;font:500 14px "CdText",sans-serif}
 .data-error h2{margin:0 0 18px;font-size:44px;font-weight:800;line-height:1.15}
 .data-error p{word-break:keep-all;margin:0;font-size:18px;font-weight:500;line-height:1.5}
+.tc{display:none}
+.nofs [data-act="fs"]{display:none}
+/* 폰 세로: 안내 줄은 숫자 아래에서 줄을 바꾸고, 키보드 글자는 빼고, 누르는 자리는 키운다 (일 1911) */
+@media (orientation:portrait){
+  .kb{display:none}
+  .tc{display:inline}
+  .top{flex-wrap:wrap;gap:.4em 1em;font-size:14px}
+  .keys{gap:1.4em}
+  .keys button{padding:.55em .15em;margin:-.43em -.1em}
+  .line{white-space:normal;word-break:keep-all}
+  body.set .k.set,body.run .k.run,body.paused .k.pause,body.rest .k.rest{display:block}
+  .k>*+*{margin-left:.3em}
+  .bar{font-size:15px;gap:.8em 1.4em}
+  .go{font-size:1.25em;padding:.35em 0}
+}
 </style>
 </head>
 <body class="set">
 <canvas id="num"></canvas><canvas id="fx"></canvas>
-<div class="top"><span class="mark"></span><span class="keys"><button type="button" data-act="fs">F 전체화면</button><button type="button" data-act="pause">Space 멈춤</button><span>↑↓ 1분</span><button type="button" data-act="stop">Esc 처음으로</button></span></div>
+<div class="top"><span class="mark"></span><span class="keys"><button type="button" data-act="fs"><span class="kb">F </span>전체화면</button><button type="button" data-act="pause"><span class="kb">Space </span>멈춤</button><span class="kb">↑↓ 1분</span><button type="button" data-act="stop"><span class="kb">Esc </span>처음으로</button></span></div>
 <div class="line" id="line"><i class="bl"></i>
   <span class="k set"><span id="input-label"></span><input id="in" placeholder="" inputmode="text" autocomplete="off" spellcheck="false"><span id="hint" class="g">분 · Enter</span></span>
   <span class="k run"><span id="back"></span></span>
-  <span class="k pause"><span id="pause-line"></span><span class="g">· Space를 누르면 이어집니다</span></span>
+  <span class="k pause"><span id="pause-line"></span><span class="g">· <span class="kb">Space를 누르면</span><span class="tc">멈춤을 다시 누르면</span> 이어집니다</span></span>
   <span class="k rest"><span id="rest-line"></span></span>
 </div>
 <div class="bar" id="bar">
   <span class="grp"><span class="lab">라운드</span><span><input id="rin" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="라운드 수"> 번</span></span>
   <span class="grp"><span class="lab">쉬는 시간</span><span><input id="sin" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="쉬는 시간(초)"> 초</span></span>
   <span class="grp" role="group" aria-label="종소리"><span class="lab">종소리</span><span class="grp" id="bells"></span></span>
-  <span class="grp"><button type="button" class="go" id="go">시작 · Enter</button></span>
+  <span class="grp"><button type="button" class="go" id="go">시작<span class="kb"> · Enter</span></button></span>
 </div>
 <div id="dim"></div>
 <div id="inv"><canvas id="invnum"></canvas>
-  <div class="top"><span class="mark"></span><span class="keys"><span>Enter 처음으로</span></span></div>
+  <div class="top"><span class="mark"></span><span class="keys"><span><span class="kb">Enter </span>처음으로</span></span></div>
   <div class="line" id="invline"><i class="bl"></i><span id="done-line"></span></div>
 </div>
 <!-- PRESENTATION_EDIT_CONTRACT
@@ -268,14 +284,25 @@ const R=(()=>{
     const vw=innerWidth, vh=innerHeight, big=sp.chars.slice(0,sp.nb);
     let bigEm=0; for(const c of big) bigEm+=(c===":"?E.col:E.adv)+E.tr;
     const inkEm=bigEm+(Es.adv+Es.tr+Es.ink)*SUP-E.lsb;
-    const S=Math.min(.58*vh/E.cap,.82*vw/inkEm), h=E.cap*S, s2=SUP*S;
-    const yb=Math.round(vh/2-.012*vh+h*(1+RISE)/2), yb2=yb-h*(1+RISE)+E.cap*s2;
+    const por=matchMedia("(orientation: portrait)").matches;   // 폰 세로 (일 1911)
+    let S=Math.min(.58*vh/E.cap,(por?.9:.82)*vw/inkEm), yc=por?.4*vh:vh/2-.012*vh;
+    if(!por){   // 낮은 가로 화면: 닿을 때만 올리고 줄인다 (일 1911)
+      const bar=$("bar"), was=bar.style.display; bar.style.display="flex";
+      const bh=bar.getBoundingClientRect().height; bar.style.display=was;
+      const topB=document.querySelector(".top").getBoundingClientRect().bottom+6, tall=E.cap*(1+RISE);
+      const fs0=Math.max(15,Math.min(40,.05*E.cap*S)), right=vw-((vw-inkEm*S)/2-E.lsb*S+bigEm*S+Es.lsb*SUP*S)-12;
+      const low=vh-bh-8-(right<24*fs0?1.75:.45)*fs0;   // 안내 줄(두 줄로 접힐 수 있으면 두 줄)이 내려갈 수 있는 끝
+      if(yc+S*tall/2>low){S=Math.min(S,(low-topB)/tall); yc=Math.min(yc,low-S*tall/2)}
+    }
+    const h=E.cap*S, s2=SUP*S;
+    const yb=Math.round(yc+h*(1+RISE)/2), yb2=yb-h*(1+RISE)+E.cap*s2;
     const x0=(vw-inkEm*S)/2-E.lsb*S, pos=[]; let x=x0;
     for(const c of big){const a=c===":"?E.col:E.adv; pos.push({x,yb,size:S,adv:a,fam:E.fam}); x+=(a+E.tr)*S}
     const xs=x;
     for(let i=0;i<2;i++){pos.push({x,yb:yb2,size:s2,adv:Es.adv,fam:Es.fam}); x+=(Es.adv+Es.tr)*s2}
     const pad=Math.ceil(.05*S), bx=Math.floor(x0-pad), by=Math.floor(yb2-E.top*s2-pad);
-    return {key:sp.key, S, h, yb, pos, fs:Math.max(15,Math.min(40,.05*h)), capX:xs+Es.lsb*s2,
+    return {key:sp.key, S, h, yb, pos, por, inkX:x0+E.lsb*S,
+      fs:por?Math.max(16,Math.min(24,.052*vw)):Math.max(15,Math.min(40,.05*h)), capX:xs+Es.lsb*s2,
       box:{x:bx, y:by, w:Math.ceil(x+.2*s2+pad)-bx, h:Math.ceil(yb+E.bot*S+pad)-by}};
   }
   const cells=sp=>sp.chars.map((ch,i)=>{const p=G.pos[i], w=(ch===":"?E.col:p.adv)*p.size;
@@ -291,8 +318,11 @@ const R=(()=>{
   function put(cv,box){const s=cv.style; s.left=box.x+"px"; s.top=box.y+"px"; s.width=box.w+"px"; s.height=box.h+"px"}
   // 안내 줄은 원본에서 밑줄이 있던 자리, 윗첨자 아래, 큰 숫자와 같은 기준선
   function fit(l){
-    if(!G) return; const s=l.style; s.left=G.capX+"px"; s.fontSize=G.fs+"px"; s.top="0px";
-    s.top=(G.yb-(l.firstElementChild.getBoundingClientRect().top-l.getBoundingClientRect().top))+"px";
+    if(!G) return; const s=l.style; s.fontSize=G.fs+"px"; s.top="0px";
+    if(G.por){s.left=G.inkX+"px"; s.maxWidth=Math.max(120,innerWidth-2*G.inkX)+"px"}
+    else{s.left=G.capX+"px"; s.maxWidth=Math.max(120,innerWidth-G.capX-12)+"px"}
+    const lift=l.firstElementChild.getBoundingClientRect().top-l.getBoundingClientRect().top;
+    s.top=(G.por?G.yb+E.bot*G.S+1.75*G.fs-lift:G.yb-lift)+"px";
   }
   function place(){dpr=Math.min(2,window.devicePixelRatio||1); put(num,G.box); put(invc,G.box); fit(line); fit(invl)}
 
@@ -446,7 +476,7 @@ function preview(){
   draw(r?r.ms:0);
   const clockForm=/[:시]/.test(inp.value)||(/^\d{3,4}$/.test(inp.value.trim())&&+inp.value>180);
   const n=parseRounds(), rs=parseRest(), all=r&&n&&rs?r.ms*n+(n-1)*rs*1e3:0;
-  $("hint").textContent=!r?"10 또는 11:05":n==null?"라운드는 1~30":rs==null?"쉬는 시간은 3~300초":clockForm?("까지 · "+Math.ceil(r.ms/60e3)+"분"):("분 · "+(n>1?n+"라운드 ":"")+korTime(new Date(Date.now()+all))+"까지");
+  $("hint").textContent=!r?"10 또는 11:05":n==null?"라운드는 1~30":rs==null?"쉬는 시간은 3~300초":clockForm?("까지 · "+Math.ceil(r.ms/60e3)+"분"):("분 · "+(n>1?n+"라운드 ":"")+korTime(new Date(Date.now()+all)).replace(/ /g,"\u00a0")+"까지");
 }
 
 // 소리: 바깥 파일 없이 합성한다. 라운드 시작은 종 한 번, 라운드 끝은 세 번, 1분 남았을 때 작은 한 음.
@@ -546,7 +576,9 @@ function nudge(min){
   if(mode==="run"){endAt+=min*60e3;total=Math.max(1e3,total+min*60e3);if(endAt-Date.now()>60e3)chimed60=false;$("back").textContent=korTime(new Date(endAt))+DATA.backLine;tick()}
   else if(mode==="paused"&&phase==="run"){left=Math.max(1e3,left+min*60e3);total=Math.max(left,total+min*60e3);draw(left);if(left>60e3)chimed60=false}
 }
-function fs(){const d=document;if(!d.fullscreenElement&&!d.webkitFullscreenElement){(d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen).call(d.documentElement)}else{(d.exitFullscreen||d.webkitExitFullscreen).call(d)}}
+function fs(){const d=document, el=d.documentElement, on=el.requestFullscreen||el.webkitRequestFullscreen, off=d.exitFullscreen||d.webkitExitFullscreen;
+  if(!on) return; if(!d.fullscreenElement&&!d.webkitFullscreenElement){try{const p=on.call(el); if(p&&p.catch) p.catch(()=>{})}catch(e){}} else if(off) off.call(d)}
+if(!(document.fullscreenEnabled||document.webkitFullscreenEnabled)) document.documentElement.classList.add("nofs");   // 아이폰 사파리는 전체화면이 없다
 
 inp.addEventListener("input",preview);
 document.addEventListener("keydown",e=>{
